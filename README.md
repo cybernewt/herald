@@ -26,8 +26,8 @@ Herald then:
 1. Copy `internal/modules/template` to a folder named after your module, and rename the package and the type.
 2. Work through each `TODO`: the name, the secret, the start date, the address and the message.
 3. Add it to `Announcers` in [`internal/modules/modules.go`](internal/modules/modules.go).
-4. If it needs a secret, add it to this repository's Actions secrets and to the `env` of the last step in
-   [`herald.yml`](.github/workflows/herald.yml).
+4. If it needs a secret, add it to this repository's Actions secrets, to the `env` of the last step in
+   [`herald.yml`](.github/workflows/herald.yml), and to [`.env.example`](.env.example) with the access it needs.
 5. Change the tests you copied to match. CI fails if any line has no test.
 6. Run the Herald workflow by hand as a dry run, to see what it would announce.
 
@@ -60,6 +60,8 @@ write** on one repository only, and add them as Actions secrets:
 |---|---|---|
 | `SITE_DISPATCH_TOKEN` | this repository | `cybernewt/site` |
 | `HERALD_DISPATCH_TOKEN` | `cybernewt/posts` | this repository |
+
+[`.env.example`](.env.example) lists the exact settings for each token.
 
 The posts repository starts a run by sending a `posts-updated` event with the commit to publish:
 
