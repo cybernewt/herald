@@ -1,0 +1,33 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Formatting
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - run: go vet ./...
+      - run: go mod tidy -diff
+      - run: go test -race -coverprofile=cover.out ./...
+      # Every line of code has a test. In a coverage profile, a block that never ran ends in 0.
+      - name: Coverage
+        run: |
+          if grep ' 0$' cover.out; then
+            echo "::error::The code listed above has no test."
+            exit 1
+          fi
