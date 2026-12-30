@@ -1,5 +1,7 @@
 name: Test
 
+# Tests every change. On main, it then builds herald and releases it, if the code differs from the latest release. The
+# Herald workflow runs that release, so sending out a post builds nothing.
 on:
   pull_request:
   push:
@@ -31,3 +33,47 @@ jobs:
             echo "::error::The code listed above has no test."
             exit 1
           fi
+
+  release:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # To make the release.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # With the tags, to compare with the latest release.
+          persist-credentials: false
+      # Compares with the latest release rather than the last push, so code whose tests failed once is not forgotten.
+      - name: Look for new code
+        id: code
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "main has moved on. The run for its newest commit makes the release."
+            exit 0
+          fi
+          latest="$(gh release list --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')"
+          if [ -n "$latest" ] && git diff --quiet "$latest" HEAD -- '*.go' ':!*_test.go' go.mod go.sum; then
+            echo "The code is the same as in $latest."
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@v5
+        if: steps.code.outputs.changed
+        with:
+          go-version: stable
+      - name: Release
+        if: steps.code.outputs.changed
+        env:
+          CGO_ENABLED: 0
+          TAG: build-${{ github.run_number }}
+        run: |
+          go build -trimpath -ldflags="-s -w" -o herald-linux-amd64 ./cmd/herald
+          gh release create "$TAG" herald-linux-amd64 --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest

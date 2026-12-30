@@ -75,6 +75,18 @@ curl --fail-with-body -X POST https://api.github.com/repos/cybernewt/herald/disp
 If a run fails, start a new one from the Actions tab with **Only say what would happen** unticked. Do not re-run the old
 one: it would publish the posts as they were then.
 
+## Releases
+
+Sending out posts builds nothing: the Herald workflow downloads the latest
+[release](https://github.com/cybernewt/herald/releases) and runs it. When code changes on `main` and its tests pass,
+[`ci.yml`](.github/workflows/ci.yml) builds it and makes a new release. Changes to only tests, workflows or documents
+make none.
+
+If the tests fail on `main`, herald keeps running the release before. To go back to an older version, mark its release
+as the latest one, and revert the code on `main` too: the next push there releases whatever differs.
+
+Running the workflow by hand from another branch builds that branch instead, and is always a dry run.
+
 ## Development
 
 You need Go 1.24 or later, and git.

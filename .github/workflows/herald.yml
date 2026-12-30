@@ -6,6 +6,9 @@ name: Herald
 #   run by hand (Actions tab)  uses the latest main. A dry run unless you untick it, and always a dry run from a
 #                              branch other than main
 #
+# On main it runs the latest release, which ci.yml makes when the code changes. Only a dry run from another branch
+# builds herald, as that branch's code has no release.
+#
 # To try again after a failure, run it by hand rather than re-running an old run: an old run publishes the posts as
 # they were then.
 on:
@@ -38,10 +41,20 @@ jobs:
           ref: ${{ github.event.client_payload.sha || 'main' }}
           path: .posts
           persist-credentials: false
+      - name: Download the latest release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern herald-linux-amd64 --output herald
+          chmod +x herald
       - uses: actions/setup-go@v5
+        if: github.ref != 'refs/heads/main'
         with:
           go-version: stable
-      - run: go build -o herald ./cmd/herald
+      - name: Build this branch
+        if: github.ref != 'refs/heads/main'
+        run: go build -o herald ./cmd/herald
       - name: Run
         env:
           DRY_RUN: ${{ github.ref != 'refs/heads/main' || inputs.dry_run == true }}
